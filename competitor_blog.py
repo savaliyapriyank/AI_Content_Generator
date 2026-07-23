@@ -1,13 +1,15 @@
 from dotenv import load_dotenv 
 from openai import OpenAI  
 from database import SessionLocal
-from models import Blog           
+from models import Blog , Title          
 
 load_dotenv()   
 
 client = OpenAI()           
 
-def run_blog_pipeline(state):        
+def run_blog_pipeline(state):      
+
+    db = SessionLocal()     
 
     competitor_context = ""
 
@@ -24,15 +26,31 @@ def run_blog_pipeline(state):
 
     --------------------------------------------------
 
-    """         
+    """        
+        
+    if state.get("use_previous_titles"):
+
+        previous_titles = (
+            db.query(Title)
+            .filter(
+                Title.user_requests_id == state["user_request_id"]
+            )
+            .order_by(Title.id.desc())
+            .first()
+        )
+
+        if previous_titles:
+            state["titles"] = previous_titles.title
+            state["number_of_titles"] = previous_titles.number_of_titles    
+        else:
+            print("No previous titles found.")
+            state["titles"] = []    
      
     titles = state["titles"]
 
     state["blogs"] = []   
 
-    all_blogs = []       
-
-    db = SessionLocal()               
+    all_blogs = []                      
 
     for title in titles: 
 
@@ -151,11 +169,15 @@ def run_blog_pipeline(state):
     )
 
     db.add(row)
-
     db.commit()
-    print(f"\nStored {len(all_blogs)} blogs in database.")
-
     db.close() 
+
+    print("\n" + "=" * 60)
+    print("              BLOG RESULTS")
+    print("=" * 60)
+    print(f"Blogs Generated : {len(all_blogs)}")
+    print("Status          : Saved successfully")
+    print("=" * 60)
                          
     return state   
 

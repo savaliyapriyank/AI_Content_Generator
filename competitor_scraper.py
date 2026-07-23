@@ -4,22 +4,25 @@ from database import SessionLocal
 from models import CompetitorArticle  
 import os       
 
-def scrape_competitor_articles(state: ContentRunState):
+def scrape_competitor_articles(state):
     app = Firecrawl(api_key=os.getenv("FIRECRAWL_API_KEY"))  
 
     db = SessionLocal()                   
 
-    all_articles = []    
+    print("\n" + "=" * 60)
+    print("           ARTICLE CRAWLING")
+    print("=" * 60)
 
-    blog_urls = state["blog_urls"]     
+    all_articles = []
+    blog_urls = state["blog_urls"]
 
-    for url in blog_urls:           
+    for index, url in enumerate(blog_urls, start=1):
 
-        print(f"\nCrawling: {url}")     
+        print(f"\n{index}. Crawling : {url}")
 
-        success = False             
+        success = False
 
-        while not success:            
+        while not success:
 
             try:
 
@@ -31,18 +34,17 @@ def scrape_competitor_articles(state: ContentRunState):
                     max_discovery_depth=2,
                     scrape_options={
                         "formats": ["markdown"],
-                        "onlyMainContent": True         
+                        "onlyMainContent": True
                     }
                 )
 
                 pages = crawl_result.data or []
 
-                print("Pages Crawled:", len(pages))
+                print(f"   Pages Found : {len(pages)}")
 
                 for page in pages:
 
                     data = page.model_dump()
-
                     markdown = data.get("markdown", "")
 
                     if markdown and markdown.strip():
@@ -50,18 +52,17 @@ def scrape_competitor_articles(state: ContentRunState):
                             "url": data.get("metadata", {}).get("sourceURL", ""),
                             "content": markdown
                         })
-                
+
                 success = True
 
-            except Exception as e:      
+            except Exception as e:
 
-                if "Rate Limit" in str(e):      
-                    print("Rate limit hit. Waiting 15 seconds...")          
+                if "Rate Limit" in str(e):
+                    print("   Rate limit hit. Waiting 15 seconds...")
                     time.sleep(15)
-
                 else:
-                    print(f"Crawl Error: {e}")
-                    success = True 
+                    print(f"   Crawl Error : {e}")
+                    success = True
                           
     article = CompetitorArticle(
     user_requests_id=state["user_request_id"],
@@ -71,13 +72,17 @@ def scrape_competitor_articles(state: ContentRunState):
     db.add(article)
 
     try:
-
-        # all crawling code
-
         db.commit() 
 
-    finally:
+        print("\n" + "=" * 60)
+        print("          CRAWLING RESULT")
+        print("=" * 60)
+        print(f"Blog URLs Crawled : {len(blog_urls)}")
+        print(f"Articles Saved    : {len(all_articles)}")
+        print("Status            : Saved successfully")
+        print("=" * 60)
 
+    finally:
         db.close()     
 
     state["competitor_articles"] = all_articles

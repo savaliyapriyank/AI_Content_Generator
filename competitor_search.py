@@ -7,8 +7,7 @@ from models import Url
 
 client = OpenAI()
 
-
-def find_competitors(state: ContentRunState):   
+def find_competitors(state):   
 
     brand_name = state["brand_name"]
     niche = state["niche"]
@@ -59,9 +58,6 @@ def find_competitors(state: ContentRunState):
 
         raw = response.output_text.strip()
 
-        print("\n========== Competitor Raw ==========")
-        print(raw)
-
         match = re.search(r"\[\s*(?:\".*?\"\s*,?\s*)+\]", raw, re.DOTALL)
 
         if match:
@@ -105,10 +101,17 @@ def find_competitors(state: ContentRunState):
 
             db.close()          
 
-        print("\n========== Competitors ==========")
+        print("\n" + "=" * 60)
+        print("               COMPETITOR RESULTS")
+        print("=" * 60)
 
-        for url in cleaned_urls:
-            print(url)
+        for index, url in enumerate(cleaned_urls, start=1):
+            print(f"{index}. {url}")
+
+        print("\n" + "=" * 60)
+        print(f"Total Competitors : {len(cleaned_urls)}")
+        print("Status            : Saved successfully")
+        print("=" * 60)
 
     except Exception as e:
 
@@ -119,7 +122,7 @@ def find_competitors(state: ContentRunState):
 
     return state   
 
-def find_blog_urls(state: ContentRunState):      
+def find_blog_urls(state):      
 
     competitors = state["competitor_urls"]
 
@@ -250,9 +253,6 @@ def find_blog_urls(state: ContentRunState):
 
         raw = response.output_text.strip()
 
-        print("\n========== Blog URLs Raw ==========")
-        print(raw)
-
         match = re.search(r"\{[\s\S]*\}", raw)
 
         if match:
@@ -285,6 +285,33 @@ def find_blog_urls(state: ContentRunState):
 
             db.commit()
 
+            rows = db.query(Url).filter(
+                Url.user_requests_id == state["user_request_id"]
+            ).all()
+
+            print("\n" + "=" * 60)
+            print("               BLOG URL RESULTS")
+            print("=" * 60)
+
+            found_count = 0
+            not_found_count = 0
+
+            for index, (competitor, blog) in enumerate(blog_mapping.items(), start=1):
+                if blog:
+                    found_count += 1
+                else:
+                    not_found_count += 1
+
+                print(f"\n{index}. Competitor : {competitor}")
+                print(f"   Blog URL   : {blog if blog else 'Not Found'}")
+
+            print("\n" + "=" * 60)
+            print(f"Total Competitors   : {len(blog_mapping)}")
+            print(f"Blog URLs Found     : {found_count}")
+            print(f"Blog URLs Not Found : {not_found_count}")
+            print("Status               : Saved successfully")
+            print("=" * 60)
+
         except Exception as e:
 
             db.rollback()
@@ -293,11 +320,6 @@ def find_blog_urls(state: ContentRunState):
         finally:
 
             db.close()      
-
-        print("\n========== Blog URLs ==========")
-
-        for competitor, blog in blog_mapping.items():
-            print(f"{competitor} -> {blog}")
 
     except Exception as e:
 

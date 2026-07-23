@@ -50,6 +50,7 @@ class OrchestratorState(TypedDict, total=False):
     # Workflow
     number_of_titles: int
     use_existing_context: bool
+    use_previous_titles: bool
     generate_titles: bool
     generate_blog: bool
 
@@ -58,42 +59,7 @@ class OrchestratorState(TypedDict, total=False):
     blog_urls: list
     competitor_articles: list
     titles: list
-    blogs: list
-
-
-def validate_request(state):                    
-
-    prompt = f"""
-    Validate whether the user requests AI content generation.
-
-    Valid intents:      
-    - competitor research
-    - find competitors
-    - generate SEO titles
-    - generate blog
-    - write article
-    - use competitor_context.md     
-
-    Return:
-    {{"status":"valid"}}        
-
-    or
-
-    {{"status":"invalid","message":"Please enter a valid AI content generation request."}}
-
-    User Request:
-    {state["user_request"]}
-
-    Return ONLY JSON.
-    """             
-
-    response = client.responses.create(
-        model="gpt-4o",
-        input=prompt
-    )           
-
-    return parse_json_response(response.output_text)   
-       
+    blogs: list 
 
 def planner_agent(state):                
 
@@ -146,7 +112,22 @@ def planner_agent(state):
 
     Otherwise return:
 
-    "use_existing_context": false           
+    "use_existing_context": false    
+
+    If the user says:
+
+    - use my previous titles
+    - use old titles
+    - generate blogs from previous titles
+    - continue from previous request
+
+    Return
+
+    "use_previous_titles": true
+
+    Otherwise
+
+    "use_previous_titles": false       
 
     Return ONLY valid JSON.         
 
@@ -159,7 +140,8 @@ def planner_agent(state):
     "number_of_titles":15,
     "generate_titles":true,
     "generate_blog":true,
-    "use_existing_context":false
+    "use_existing_context":false,
+    "use_previous_titles":false
     }}    
 
     Clarification
@@ -179,8 +161,9 @@ def planner_agent(state):
     )         
 
     result = parse_json_response(response.output_text)
-    if result["status"] == "need_clarification":
-        return result   
+    
+    if result["status"] != "success":
+        return result  
 
     state["number_of_titles"] = result["number_of_titles"]
 
@@ -190,18 +173,19 @@ def planner_agent(state):
 
     state["use_existing_context"] = result["use_existing_context"]  
 
+    state["use_previous_titles"] = result["use_previous_titles"]
+
     return state
 
 def router(state):
 
+    if state.get("use_previous_titles"):
+        return "blog"
+
     if state.get("use_existing_context"):
+        return "competitor"
 
-        if state.get("generate_titles") or state.get("generate_blog"):
-            return "competitor"
-
-        return END
-
-    return "competitor"               
+    return "competitor"              
          
 def competitor_node(state):     
 

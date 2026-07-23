@@ -1,10 +1,10 @@
 from fastapi import FastAPI        
-from pydantic import BaseModel     
+from pydantic import BaseModel , EmailStr   
 from dotenv import load_dotenv          
 from fastapi import BackgroundTasks     
 from database import Base , engine , SessionLocal
-from models import User, UserRequest  
-from orchestrator import workflow, planner_agent , validate_request      
+from models import User, UserRequest , Title
+from orchestrator import workflow, planner_agent       
 
 Base.metadata.create_all(bind=engine)           
 
@@ -21,8 +21,8 @@ def home():
 class ContentRequest(BaseModel):
 
     user_request: str
-    email: str
-    password: str
+    email: EmailStr
+    password: str       
     role: str
     credit: int
     niche: str
@@ -66,19 +66,11 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
         # IDs
         "user_id": 0,
         "user_request_id": 0,
-    }
-
-    validation = validate_request(state)            
-    if validation["status"] == "invalid":       
-        return {
-            "success": False,
-            "message": validation["message"]        
-        }           
+    }        
 
     result = planner_agent(state)           
 
-    if result.get("status") == "need_clarification":        
-
+    if result.get("status") == "need_clarification":
         return {        
             "success": False,    
             "message": result["message"] 
@@ -88,9 +80,63 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
 
     try:
 
+        latest_request = None
+
         user = db.query(User).filter(  
             User.email == request.email
         ).first()
+
+        if result["use_previous_titles"] and not user:
+            return {
+                "success": False,
+                "message": "No previous titles were found for this email. Please generate SEO titles first."
+            }
+
+        if user and result["use_previous_titles"]:
+
+            latest_request = (
+                db.query(UserRequest)
+                .filter(UserRequest.users_id == user.id)
+                .order_by(UserRequest.id.desc())
+                .first()
+            )
+
+            if not latest_request:
+                return {
+                    "success": False,
+                    "message": "No previous titles were found for this account. Please generate SEO titles first."
+                }
+            
+            previous_titles = (
+                db.query(Title)
+                .filter(Title.user_requests_id == latest_request.id)
+                .order_by(Title.id.desc())
+                .first()
+            )
+
+            if not previous_titles or not previous_titles.title:
+                return {
+                    "success": False,
+                    "message": "No previously generated SEO titles were found. Please generate SEO titles first."
+                }
+
+
+        if latest_request and previous_titles and previous_titles.title:    
+
+            state["user_request_id"] = latest_request.id
+            state["user_id"] = user.id
+            state["number_of_titles"] = latest_request.number_of_titles 
+
+            state["generate_titles"] = False
+            state["generate_blog"] = True
+            state["use_previous_titles"] = True     
+
+            background_tasks.add_task(run_ai_workflow, state)
+
+            return {
+                "success": True,
+                "message": "Generating blogs using previous titles."
+            }
 
         if not user:
             user = User(

@@ -102,8 +102,6 @@ def generate_titles(state):
         db.add(row)
         db.commit()
 
-        print("Titles saved to database.")
-
     except Exception as e:
 
         db.rollback()
@@ -113,7 +111,12 @@ def generate_titles(state):
 
         db.close()
 
-    print("Successfully generated %s SEO titles.",len(generated_titles))      
+    print("\n" + "=" * 60)
+    print("            TITLE RESULTS")
+    print("=" * 60)
+    print(f"Titles Generated : {len(generated_titles)}")
+    print("Status           : Saved successfully")
+    print("=" * 60)  
 
     return state
 
