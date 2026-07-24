@@ -1,10 +1,11 @@
 from fastapi import FastAPI        
-from pydantic import BaseModel , EmailStr   
+from pydantic import BaseModel , EmailStr , field_validator  
 from dotenv import load_dotenv          
 from fastapi import BackgroundTasks     
 from database import Base , engine , SessionLocal
 from models import User, UserRequest , Title
-from orchestrator import workflow, planner_agent       
+from orchestrator import workflow, planner_agent   
+from security import hash_password, verify_password    
 
 Base.metadata.create_all(bind=engine)           
 
@@ -23,7 +24,6 @@ class ContentRequest(BaseModel):
     user_request: str
     email: EmailStr
     password: str       
-    role: str
     credit: int
     niche: str
     brand_name: str
@@ -31,6 +31,13 @@ class ContentRequest(BaseModel):
     brand_voice: str
     key_topics: str
     country_name: str     
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value):
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters.")
+        return value
 
 def run_ai_workflow(state):     
 
@@ -44,7 +51,6 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
         # User
         "email": request.email,
         "password": request.password,
-        "role": request.role,
         "credit": request.credit,
 
         # User Request
@@ -85,6 +91,13 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
         user = db.query(User).filter(  
             User.email == request.email
         ).first()
+
+        if user:
+            if not verify_password(request.password, user.password):
+                return {
+                    "success": False,
+                    "message": "Invalid email or password."
+                }
 
         if result["use_previous_titles"] and not user:
             return {
@@ -141,8 +154,8 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
         if not user:
             user = User(
                 email=request.email,
-                password=request.password,
-                role=request.role,
+                password=hash_password(request.password),
+                role="user",
                 credit=request.credit,
             )
             db.add(user)    

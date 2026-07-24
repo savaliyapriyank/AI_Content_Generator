@@ -1,4 +1,4 @@
-from sqlalchemy import Integer , String , ForeignKey , Column , Text     
+from sqlalchemy import Integer , String , ForeignKey , Column , Text , Boolean   
 from database import Base
 from sqlalchemy.dialects.postgresql import JSONB       
 
@@ -8,7 +8,8 @@ class User(Base):
     email = Column(String(300), unique=True, nullable=False)
     password = Column(String(100))  
     role = Column(String(300), nullable=False)  
-    credit = Column(Integer)       
+    credit = Column(Integer, default=50)   
+    is_active = Column(Boolean, default=True)    
 
 class UserRequest(Base):    
     __tablename__ = "user_requests"     
