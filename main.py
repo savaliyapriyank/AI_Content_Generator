@@ -1,17 +1,18 @@
-from fastapi import FastAPI        
+from fastapi import FastAPI , BackgroundTasks       
 from pydantic import BaseModel , EmailStr , field_validator  
-from dotenv import load_dotenv          
-from fastapi import BackgroundTasks     
+from dotenv import load_dotenv              
 from database import Base , engine , SessionLocal
 from models import User, UserRequest , Title
 from orchestrator import workflow, planner_agent   
-from security import hash_password, verify_password    
+from security import hash_password, verify_password  
+from admin_api import router  
 
 Base.metadata.create_all(bind=engine)           
 
 load_dotenv()                     
 
-app = FastAPI()         
+app = FastAPI()      
+app.include_router(router)   
 
 @app.get("/")           
 def home():
@@ -24,7 +25,6 @@ class ContentRequest(BaseModel):
     user_request: str
     email: EmailStr
     password: str       
-    credit: int
     niche: str
     brand_name: str
     target_audience: str
@@ -41,7 +41,7 @@ class ContentRequest(BaseModel):
 
 def run_ai_workflow(state):     
 
-    workflow.invoke(state)     
+    workflow.invoke(state)   
 
 @app.post("/generate")                    
 async def generate(request: ContentRequest, background_tasks: BackgroundTasks):          
@@ -51,7 +51,6 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
         # User
         "email": request.email,
         "password": request.password,
-        "credit": request.credit,
 
         # User Request
         "user_request": request.user_request,
@@ -156,7 +155,7 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
                 email=request.email,
                 password=hash_password(request.password),
                 role="user",
-                credit=request.credit,
+                credit=50,
             )
             db.add(user)    
             db.commit()     

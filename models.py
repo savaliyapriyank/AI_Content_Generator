@@ -14,7 +14,7 @@ class User(Base):
 class UserRequest(Base):    
     __tablename__ = "user_requests"     
     id = Column(Integer, primary_key=True)          
-    users_id = Column(Integer, ForeignKey("users.id"))      
+    users_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))      
     user_request = Column(String, nullable=False)       
     niche = Column(String(300), nullable=False)     
     brand_name = Column(String(300), nullable=False)
@@ -27,26 +27,26 @@ class UserRequest(Base):
 class CompetitorArticle(Base):      
     __tablename__ = "competitor_articles"           
     id = Column(Integer,primary_key=True)       
-    user_requests_id = Column(Integer, ForeignKey("user_requests.id"))               
+    user_requests_id = Column(Integer, ForeignKey("user_requests.id", ondelete="CASCADE"))               
     article_content = Column(JSONB,nullable=False)       
 
 class Title(Base):      
     __tablename__ = "titles"    
     id = Column(Integer,primary_key=True)  
-    user_requests_id = Column(Integer, ForeignKey("user_requests.id"))  
+    user_requests_id = Column(Integer, ForeignKey("user_requests.id", ondelete="CASCADE"))  
     number_of_titles = Column(Integer)      
     title = Column(JSONB, nullable=False)     
 
 class Blog(Base):       
     __tablename__ = "blogs"     
     id = Column(Integer, primary_key=True)      
-    user_requests_id = Column(Integer, ForeignKey("user_requests.id")) 
+    user_requests_id = Column(Integer, ForeignKey("user_requests.id", ondelete="CASCADE")) 
     number_of_titles = Column(Integer)        
     blog = Column(JSONB, nullable=False)    
 
 class Url(Base):        
     __tablename__ = "urls"  
     id = Column(Integer, primary_key=True)
-    user_requests_id = Column(Integer, ForeignKey("user_requests.id"))
+    user_requests_id = Column(Integer, ForeignKey("user_requests.id", ondelete="CASCADE"))
     competitor_urls = Column(String(300), nullable=True)
     blogs_urls = Column(JSONB, nullable=True)          
