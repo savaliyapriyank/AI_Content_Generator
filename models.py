@@ -9,7 +9,7 @@ class User(Base):
     password = Column(String(100))  
     role = Column(String(300), nullable=False)  
     credit = Column(Integer, default=50)   
-    is_active = Column(Boolean, default=True)    
+    is_active = Column(Boolean, default=True, nullable=False)    
 
 class UserRequest(Base):    
     __tablename__ = "user_requests"     

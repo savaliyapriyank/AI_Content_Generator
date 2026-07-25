@@ -1,4 +1,4 @@
-from fastapi import FastAPI , BackgroundTasks       
+from fastapi import FastAPI , BackgroundTasks , Depends, HTTPException      
 from pydantic import BaseModel , EmailStr , field_validator  
 from dotenv import load_dotenv              
 from database import Base , engine , SessionLocal
@@ -96,6 +96,12 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
                 return {
                     "success": False,
                     "message": "Invalid email or password."
+                }
+
+            if not user.is_active:
+                return {
+                    "success": False,
+                    "message": "Your account has been blocked. Please contact the administrator."
                 }
 
         if result["use_previous_titles"] and not user:

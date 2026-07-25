@@ -65,3 +65,56 @@ class DeleteUserRequest(BaseModel):
         if len(value) < 8:
             raise ValueError("Password must be at least 8 characters.")
         return value
+
+class UserStatusRequest(BaseModel):
+    admin_email: EmailStr
+    admin_password: str
+
+    user_email: EmailStr
+
+    @field_validator("admin_password")
+    @classmethod
+    def validate_password(cls, value):
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters.")
+        return value
+
+class AdminAuthRequest(BaseModel):
+    admin_email: EmailStr
+    admin_password: str
+
+    @field_validator("admin_password")
+    @classmethod
+    def validate_password(cls, value):
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters.")
+        return value
+
+class UserDetailsRequest(BaseModel):
+    admin_email: EmailStr
+    admin_password: str
+
+    user_email: EmailStr
+
+    @field_validator("admin_password")
+    @classmethod
+    def validate_password(cls, value):
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters.")
+        return value
+
+class DashboardRequest(BaseModel):
+    admin_email: EmailStr
+    admin_password: str
+
+    @field_validator("admin_password")
+    @classmethod
+    def validate_password(cls, value):
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters.")
+        return value
+
+class LoginRequest(BaseModel):
+
+    email: EmailStr
+    password: str
