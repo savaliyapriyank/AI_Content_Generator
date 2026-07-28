@@ -12,18 +12,8 @@ class AdminRequest(BaseModel):
         return value
 
 class AddCreditRequest(BaseModel):
-    admin_email: EmailStr
-    admin_password: str
-
-    user_email: EmailStr
+    user_email: EmailStr    
     credit: int
-
-    @field_validator("admin_password")
-    @classmethod
-    def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        return value
 
     @field_validator("credit")
     @classmethod
@@ -33,18 +23,8 @@ class AddCreditRequest(BaseModel):
         return value
 
 class UpdateCreditRequest(BaseModel):
-    admin_email: EmailStr
-    admin_password: str
-
     user_email: EmailStr
     credit: int
-
-    @field_validator("admin_password")
-    @classmethod
-    def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        return value
 
     @field_validator("credit")
     @classmethod
@@ -54,67 +34,24 @@ class UpdateCreditRequest(BaseModel):
         return value
 
 class DeleteUserRequest(BaseModel):
-    admin_email: EmailStr
-    admin_password: str
-
     user_email: EmailStr
-
-    @field_validator("admin_password")
-    @classmethod
-    def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        return value
 
 class UserStatusRequest(BaseModel):
-    admin_email: EmailStr
-    admin_password: str
-
     user_email: EmailStr
 
-    @field_validator("admin_password")
-    @classmethod
-    def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        return value
-
-class AdminAuthRequest(BaseModel):
-    admin_email: EmailStr
-    admin_password: str
-
-    @field_validator("admin_password")
-    @classmethod
-    def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        return value
+class AdminAuthRequest(BaseModel):      
+    pass        
 
 class UserDetailsRequest(BaseModel):
-    admin_email: EmailStr
-    admin_password: str
-
     user_email: EmailStr
 
-    @field_validator("admin_password")
-    @classmethod
-    def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        return value
-
 class DashboardRequest(BaseModel):
-    admin_email: EmailStr
-    admin_password: str
-
-    @field_validator("admin_password")
-    @classmethod
-    def validate_password(cls, value):
-        if len(value) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        return value
+    pass
 
 class LoginRequest(BaseModel):
 
     email: EmailStr
     password: str
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str

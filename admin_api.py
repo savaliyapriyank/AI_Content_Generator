@@ -1,16 +1,17 @@
 from admin_schema import (
     AdminRequest, AddCreditRequest, UpdateCreditRequest,
     DeleteUserRequest, UserStatusRequest, AdminAuthRequest,
-    UserDetailsRequest, DashboardRequest, LoginRequest,
+    UserDetailsRequest, DashboardRequest, LoginRequest, RefreshTokenRequest,
 )
 from database import SessionLocal
 from models import User , UserRequest , Title , Blog
-from security import hash_password , verify_password , create_access_token
-from fastapi import APIRouter   
+from security import hash_password , verify_password , create_access_token, admin_required, create_refresh_token, verify_refresh_token
+from fastapi import APIRouter, Depends  
+from fastapi.security import OAuth2PasswordRequestForm  
 
 router = APIRouter(
     prefix="/admin",
-    tags=["Admin"]
+    tags=["Admin"]  
 )
 
 @router.post("/create-admin")
@@ -51,36 +52,106 @@ def create_admin(request: AdminRequest):
     finally:
         db.close()  
 
+@router.post("/login")              
+def login(request: LoginRequest):
+
+    db = SessionLocal()     
+
+    try:
+
+        user = (
+            db.query(User)
+            .filter(User.email == request.email)
+            .first()
+        )
+
+        if not user:
+            return {
+                "success": False,
+                "message": "Invalid email or password."
+            }
+
+        if not verify_password(
+            request.password,
+            user.password
+        ):
+            return {
+                "success": False,
+                "message": "Invalid email or password."
+            }
+
+        if not user.is_active:
+            return {
+                "success": False,
+                "message": "Your account is blocked."
+            }
+
+        access_token = create_access_token(
+            data={
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role
+            }
+        )
+
+        refresh_token = create_refresh_token(
+            data={
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role
+            }
+        )
+
+        return {
+            "success": True,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer"
+        }
+
+    finally:
+        db.close() 
+
+@router.post("/refresh-token")
+def refresh_token(request: RefreshTokenRequest):
+
+    payload = verify_refresh_token(request.refresh_token)
+
+    if not payload:
+        return {
+            "success": False,
+            "message": "Invalid or expired refresh token."
+        }
+
+    access_token = create_access_token(
+        data={
+            "user_id": payload["user_id"],
+            "email": payload["email"],
+            "role": payload["role"]
+        }
+    )
+
+    refresh_token = create_refresh_token(
+        data={
+            "user_id": payload["user_id"],
+            "email": payload["email"],
+            "role": payload["role"]
+        }
+    )
+
+    return {
+        "success": True,
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
+    }
+
 @router.post("/add-credit")
-def add_credit(request: AddCreditRequest):
+def add_credit(request: AddCreditRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         user = (
             db.query(User)
@@ -109,35 +180,11 @@ def add_credit(request: AddCreditRequest):
         db.close()
 
 @router.put("/update-credit")       
-def update_credit(request: UpdateCreditRequest):
+def update_credit(request: UpdateCreditRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         user = (
             db.query(User)
@@ -166,35 +213,11 @@ def update_credit(request: UpdateCreditRequest):
         db.close()
 
 @router.delete("/delete-user")
-def delete_user(request: DeleteUserRequest):
+def delete_user(request: DeleteUserRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         user = (
             db.query(User)
@@ -226,35 +249,11 @@ def delete_user(request: DeleteUserRequest):
         db.close()
 
 @router.put("/block-user")
-def block_user(request: UserStatusRequest):
+def block_user(request: UserStatusRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         user = (
             db.query(User)
@@ -293,35 +292,11 @@ def block_user(request: UserStatusRequest):
         db.close()
 
 @router.put("/unblock-user")
-def unblock_user(request: UserStatusRequest):
+def unblock_user(request: UserStatusRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         user = (
             db.query(User)
@@ -354,35 +329,11 @@ def unblock_user(request: UserStatusRequest):
         db.close()
 
 @router.post("/users")
-def get_all_users(request: AdminAuthRequest):
+def get_all_users(request: AdminAuthRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         users = db.query(User).all()
 
@@ -408,35 +359,11 @@ def get_all_users(request: AdminAuthRequest):
         db.close()
 
 @router.post("/user-details")
-def get_user_details(request: UserDetailsRequest):
+def get_user_details(request: UserDetailsRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         user = (
             db.query(User)
@@ -472,35 +399,11 @@ def get_user_details(request: UserDetailsRequest):
         db.close()
 
 @router.post("/dashboard")
-def admin_dashboard(request: DashboardRequest):
+def admin_dashboard(request: DashboardRequest, current_user: User = Depends(admin_required)):
 
     db = SessionLocal()
 
     try:
-
-        admin = (
-            db.query(User)
-            .filter(User.email == request.admin_email)
-            .first()
-        )
-
-        if not admin:
-            return {
-                "success": False,
-                "message": "Admin not found."
-            }
-
-        if admin.role != "admin":
-            return {
-                "success": False,
-                "message": "Access denied."
-            }
-
-        if not verify_password(request.admin_password, admin.password):
-            return {
-                "success": False,
-                "message": "Invalid admin password."
-            }
 
         total_users = (
             db.query(User)
@@ -568,53 +471,3 @@ def admin_dashboard(request: DashboardRequest):
     finally:
         db.close()    
 
-@router.post("/login")              
-def login(request: LoginRequest):
-
-    db = SessionLocal()     
-
-    try:
-
-        user = (
-            db.query(User)
-            .filter(User.email == request.email)
-            .first()
-        )
-
-        if not user:
-            return {
-                "success": False,
-                "message": "Invalid email or password."
-            }
-
-        if not verify_password(
-            request.password,
-            user.password
-        ):
-            return {
-                "success": False,
-                "message": "Invalid email or password."
-            }
-
-        if not user.is_active:
-            return {
-                "success": False,
-                "message": "Your account is blocked."
-            }
-
-        access_token = create_access_token(
-            data={
-                "user_id": user.id,
-                "email": user.email,
-                "role": user.role
-            }
-        )
-
-        return {
-            "success": True,
-            "access_token": access_token,
-            "token_type": "bearer"
-        }
-
-    finally:
-        db.close()  
