@@ -120,7 +120,13 @@ def find_competitors(state):
 
         state["competitor_urls"] = []
 
-    return state   
+    if not state["competitor_urls"]:
+        state["workflow_success"] = False
+        state["message"] = "No competitors found."
+        return state
+
+    state["workflow_success"] = True
+    return state    
 
 def find_blog_urls(state):      
 
@@ -328,4 +334,10 @@ def find_blog_urls(state):
 
         state["blog_urls"] = []
 
-    return state
+    if not state["blog_urls"]:
+        state["workflow_success"] = False
+        state["message"] = "No blog URLs found."
+        return state
+
+    state["workflow_success"] = True
+    return state    

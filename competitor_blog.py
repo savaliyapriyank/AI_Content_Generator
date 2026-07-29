@@ -162,16 +162,6 @@ def run_blog_pipeline(state):
             print("Error while generating blog '%s'.", title)                  
             continue 
 
-    row = Blog(
-        user_requests_id=state["user_request_id"],
-        number_of_titles=state["number_of_titles"],
-        blog=all_blogs
-    )
-
-    db.add(row)
-    db.commit()
-    db.close() 
-
     print("\n" + "=" * 60)
     print("              BLOG RESULTS")
     print("=" * 60)
@@ -179,6 +169,24 @@ def run_blog_pipeline(state):
     print("Status          : Saved successfully")
     print("=" * 60)
                          
-    return state   
+    if not all_blogs:
+        state["workflow_success"] = False
+        state["message"] = "Blog generation failed."
+        return state
+
+    row = Blog(
+            user_requests_id=state["user_request_id"],
+            number_of_titles=state["number_of_titles"],
+            blog=all_blogs
+        )
+    
+    db.add(row)
+    db.commit()
+    db.close() 
+
+    state["blogs"] = all_blogs
+    state["workflow_success"] = True
+    
+    return state  
 
                       

@@ -60,6 +60,8 @@ class OrchestratorState(TypedDict, total=False):
     competitor_articles: list
     titles: list
     blogs: list 
+    workflow_success: bool
+    message: str
 
 def planner_agent(state):                
 
@@ -103,7 +105,7 @@ def planner_agent(state):
     8. Return ONLY valid JSON.          
         
     If the user says:
-    - Use competitor_context.md
+    - Use competitor_context
     - Use existing competitor context       
 
     Return:         

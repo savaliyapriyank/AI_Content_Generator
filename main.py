@@ -1,11 +1,15 @@
-from fastapi import FastAPI , BackgroundTasks , Depends, HTTPException      
+from fastapi import FastAPI , BackgroundTasks     
 from pydantic import BaseModel , EmailStr , field_validator  
 from dotenv import load_dotenv              
 from database import Base , engine , SessionLocal
 from models import User, UserRequest , Title
 from orchestrator import workflow, planner_agent   
 from security import hash_password, verify_password  
-from admin_api import router  
+from admin_api import router 
+
+DEFAULT_CREDIT = 50
+
+CREDIT_PER_REQUEST = 10
 
 Base.metadata.create_all(bind=engine)           
 
@@ -39,9 +43,48 @@ class ContentRequest(BaseModel):
             raise ValueError("Password must be at least 8 characters.")
         return value
 
-def run_ai_workflow(state):     
+def run_ai_workflow(state):
 
-    workflow.invoke(state)   
+    db = SessionLocal()
+
+    try:
+
+        result = workflow.invoke(state)
+
+        if not result:
+            db.rollback()
+            return
+
+        if not result.get("workflow_success"):
+            db.rollback()
+            return
+
+        user = (
+            db.query(User)
+            .filter(User.id == result["user_id"])
+            .first()
+        )
+
+        if not user:
+            db.rollback()
+            return
+
+        if user.credit < CREDIT_PER_REQUEST:
+            db.rollback()
+            return
+
+        user.credit -= CREDIT_PER_REQUEST
+
+        db.commit()
+        db.refresh(user)
+
+    except Exception:
+
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
 
 @app.post("/generate")                    
 async def generate(request: ContentRequest, background_tasks: BackgroundTasks):          
@@ -96,6 +139,12 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
                 return {
                     "success": False,
                     "message": "Invalid email or password."
+                }
+
+            if user.credit < CREDIT_PER_REQUEST:
+                return {
+                    "success": False,
+                    "message": "Insufficient credits."
                 }
 
             if not user.is_active:
@@ -161,7 +210,7 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
                 email=request.email,
                 password=hash_password(request.password),
                 role="user",
-                credit=50,
+                credit=DEFAULT_CREDIT,
             )
             db.add(user)    
             db.commit()     
@@ -181,7 +230,8 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
 
         db.add(request_data)    
         db.commit()     
-        db.refresh(request_data)    
+        db.refresh(request_data)   
+        db.refresh(user) 
             
         result["user_id"] = user.id     
         result["user_request_id"] = request_data.id

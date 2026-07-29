@@ -87,4 +87,10 @@ def scrape_competitor_articles(state):
 
     state["competitor_articles"] = all_articles
 
-    return state                     
+    if not state["competitor_articles"]:
+        state["workflow_success"] = False
+        state["message"] = "No articles scraped."
+        return state
+
+    state["workflow_success"] = True
+    return state                    

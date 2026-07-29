@@ -24,9 +24,12 @@ def parse_json_response(text: str):
 def generate_titles(state): 
 
     articles = state["competitor_articles"] 
+    
     if not articles:
         print("No competitor articles found. Cannot generate titles.")
         state["titles"] = []
+        state["workflow_success"] = False
+        state["message"] = "No competitor articles found."
         return state
     
     number_of_titles = state["number_of_titles"]        
@@ -118,5 +121,11 @@ def generate_titles(state):
     print("Status           : Saved successfully")
     print("=" * 60)  
 
-    return state
+    if not state["titles"]:
+        state["workflow_success"] = False
+        state["message"] = "GPT generated no titles."
+        return state
+
+    state["workflow_success"] = True
+    return state    
 
