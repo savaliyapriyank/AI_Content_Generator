@@ -79,7 +79,7 @@ def planner_agent(state):
     - Generate SEO titles
 
     2. Blog Generation
-    - Generate blogs using the titles and competitor context
+    - Generate blogs using the titles and competitor context    
 
    Extract the requested number of SEO titles from the user's request.
 

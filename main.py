@@ -1,13 +1,14 @@
-from fastapi import FastAPI , BackgroundTasks     
+from fastapi import FastAPI     
 from pydantic import BaseModel , EmailStr , field_validator  
 from dotenv import load_dotenv              
 from database import Base , engine , SessionLocal
 from models import User, UserRequest , Title
-from orchestrator import workflow, planner_agent   
+from orchestrator import planner_agent   
 from security import hash_password, verify_password  
 from admin_api import router 
+from celery_worker import run_ai_workflow
 
-DEFAULT_CREDIT = 50
+DEFAULT_CREDIT = 50     
 
 CREDIT_PER_REQUEST = 10
 
@@ -43,51 +44,10 @@ class ContentRequest(BaseModel):
             raise ValueError("Password must be at least 8 characters.")
         return value
 
-def run_ai_workflow(state):
 
-    db = SessionLocal()
-
-    try:
-
-        result = workflow.invoke(state)
-
-        if not result:
-            db.rollback()
-            return
-
-        if not result.get("workflow_success"):
-            db.rollback()
-            return
-
-        user = (
-            db.query(User)
-            .filter(User.id == result["user_id"])
-            .first()
-        )
-
-        if not user:
-            db.rollback()
-            return
-
-        if user.credit < CREDIT_PER_REQUEST:
-            db.rollback()
-            return
-
-        user.credit -= CREDIT_PER_REQUEST
-
-        db.commit()
-        db.refresh(user)
-
-    except Exception:
-
-        db.rollback()
-        raise
-
-    finally:
-        db.close()
 
 @app.post("/generate")                    
-async def generate(request: ContentRequest, background_tasks: BackgroundTasks):          
+async def generate(request: ContentRequest):          
     
     state = {
 
@@ -198,7 +158,7 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
             state["generate_blog"] = True
             state["use_previous_titles"] = True     
 
-            background_tasks.add_task(run_ai_workflow, state)
+            task = run_ai_workflow.delay(state) 
 
             return {
                 "success": True,
@@ -241,9 +201,10 @@ async def generate(request: ContentRequest, background_tasks: BackgroundTasks):
     finally:
         db.close()
 
-    background_tasks.add_task(run_ai_workflow, state)   
+    task = run_ai_workflow.delay(state) 
 
     return {
         "success": True,
+        "task_id": task.id,
         "message": "AI generation started successfully."
     }               
